@@ -1,8 +1,13 @@
 import { kvLPush, kvLRange, kvLTrim, kvHSet, kvSAdd } from '../lib/kv.js';
 
-const CF_ACCOUNT_ID = process.env.CF_ACCOUNT_ID;
-const CF_API_TOKEN = process.env.CF_API_TOKEN;
-const CF_MODEL = '@cf/black-forest-labs/flux-1-schnell'; // rápido, pensado para inferencia en pocos segundos
+// Generación de imágenes con Pollinations (gen.pollinations.ai).
+// Con POLLINATIONS_API_KEY (sk_...) en Vercel no hay límite por IP; sin ella se usa el endpoint
+// anónimo (1 imagen cada ~45 s por IP), que solo sirve como respaldo.
+const POLLINATIONS_API_KEY = process.env.POLLINATIONS_API_KEY;
+const POLLINATIONS_MODEL = process.env.POLLINATIONS_MODEL || 'flux';
+const IMG_SIZE = 512; // suficiente para la galería y mantiene liviano lo que se guarda en Redis
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function slug(s) {
   return (s || '').toString().trim().toLowerCase();
@@ -24,36 +29,53 @@ function fallbackAvatar(name) {
   return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
 }
 
-async function generateAvatarDataUri(prompt) {
-  if (!CF_ACCOUNT_ID || !CF_API_TOKEN) {
-    throw new Error('Faltan CF_ACCOUNT_ID / CF_API_TOKEN en las variables de entorno de Vercel.');
-  }
-  const url = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/run/${CF_MODEL}`;
+async function fetchImageOnce(prompt, seed, timeoutMs) {
+  const q = new URLSearchParams({ model: POLLINATIONS_MODEL, width: String(IMG_SIZE), height: String(IMG_SIZE), seed: String(seed), nologo: 'true' });
+  const enc = encodeURIComponent(prompt);
+  const url = POLLINATIONS_API_KEY
+    ? `https://gen.pollinations.ai/image/${enc}?${q}`
+    : `https://image.pollinations.ai/prompt/${enc}?${q}`;
+  const headers = POLLINATIONS_API_KEY ? { Authorization: `Bearer ${POLLINATIONS_API_KEY}` } : {};
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 20000); // no dejar a nadie esperando más de 20s
+  const t = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${CF_API_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, steps: 4 }),
-      signal: controller.signal,
-    });
+    const r = await fetch(url, { headers, signal: controller.signal });
     if (!r.ok) {
-      const t = await r.text().catch(() => '');
-      throw new Error(`Cloudflare AI error ${r.status}: ${t.slice(0, 200)}`);
+      const err = new Error(`Pollinations ${r.status}`);
+      err.status = r.status;
+      err.retryAfter = Number(r.headers.get('retry-after')) || 0;
+      throw err;
     }
-    const contentType = r.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      const data = await r.json();
-      const b64 = data && data.result && data.result.image;
-      if (!b64) throw new Error('Respuesta de Cloudflare sin imagen');
-      return `data:image/jpeg;base64,${b64}`;
-    }
+    const type = r.headers.get('content-type') || 'image/jpeg';
+    if (!type.startsWith('image/')) throw new Error('Pollinations no devolvió una imagen');
     const buf = Buffer.from(await r.arrayBuffer());
-    return `data:image/png;base64,${buf.toString('base64')}`;
+    return `data:${type.split(';')[0]};base64,${buf.toString('base64')}`;
   } finally {
-    clearTimeout(timeoutId);
+    clearTimeout(t);
   }
+}
+
+// Hasta 3 intentos dentro de ~50 s, con espera creciente (y aleatoria, para que 25 personas
+// que reintentan al mismo tiempo no choquen otra vez juntas).
+async function generateAvatarDataUri(prompt) {
+  const deadline = Date.now() + 50000;
+  const seed = Math.floor(Math.random() * 1e9);
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining < 5000) break;
+    try {
+      return await fetchImageOnce(prompt, seed, Math.min(30000, remaining));
+    } catch (e) {
+      lastErr = e;
+      const retryable = !e.status || e.status === 429 || e.status === 402 || e.status >= 500;
+      if (!retryable) break;
+      const wait = Math.min((e.retryAfter || 0) * 1000 || (1500 * 2 ** attempt), 8000) + Math.random() * 1000;
+      if (Date.now() + wait > deadline - 5000) break;
+      await sleep(wait);
+    }
+  }
+  throw lastErr || new Error('No se pudo generar la imagen');
 }
 
 export default async function handler(req, res) {
@@ -71,7 +93,7 @@ export default async function handler(req, res) {
 
       if (!name) { res.status(400).json({ error: 'Falta tu nombre' }); return; }
 
-      const fullPrompt = `retrato digital de ${description}, estilo arte conceptual, iluminacion cinematica, alta calidad, muy detallado`;
+      const fullPrompt = `retrato digital de ${description}, estilo arte conceptual, avatar de perfil centrado, iluminacion cinematica, alta calidad, muy detallado`;
 
       let imageUrl;
       let generatedByAI = true;
