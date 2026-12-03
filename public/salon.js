@@ -2,8 +2,8 @@
 // Salones disponibles — para agregar/cambiar uno, solo edita esta lista.
 (function (window) {
   const ROOMS = [
-    { code: '202d', label: '202D' },
     { code: '205m', label: '205M' },
+    { code: '206m', label: '206M' },
   ];
 
   function injectStyles() {
@@ -39,7 +39,7 @@
   }
 
   window.IcesiSalon = {
-    // Para pantallas de estudiante (avatar-form, index): recuerda la elección en este dispositivo,
+    // Para pantallas de estudiante (registro, index): recuerda la elección en este dispositivo,
     // así solo se pregunta una vez por celular.
     getOrPick(callback) {
       try {
@@ -51,7 +51,7 @@
           return;
         }
         const saved = localStorage.getItem('icesiSalon');
-        if (saved) { callback(saved.toLowerCase()); return; }
+        if (saved && ROOMS.some(r => r.code === saved.toLowerCase())) { callback(saved.toLowerCase()); return; }
       } catch (e) {}
       showPicker('¿En qué salón estás?', 'Selecciona tu salón para continuar. Solo te lo preguntamos una vez.', (code) => {
         try { localStorage.setItem('icesiSalon', code); } catch (e) {}

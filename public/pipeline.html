@@ -81,7 +81,7 @@
 <div class="wrap">
   <span class="tag">RETO PIPELINE</span>
   <h1>Arma el Sistema</h1>
-  <p class="sub">Este es el mismo flujo que usaste para crear tu avatar, pero desordenado. Usa las flechas ▲▼ para dejarlo en el orden correcto.</p>
+  <p class="sub">Este es el flujo de un sistema que recibe datos y los muestra en pantalla, pero desordenado. Usa las flechas ▲▼ para dejarlo en el orden correcto.</p>
 
   <div class="list" id="list"></div>
 
@@ -106,7 +106,7 @@
   const currentSalon = (function(){ try{ const p = new URLSearchParams(location.search).get('salon'); if (p) localStorage.setItem('icesiSalon', p); return (localStorage.getItem('icesiSalon') || 'general').toLowerCase(); }catch(e){ return 'general'; } })();
   const BLOCKS = {
     trigger: { icon: '📋', name: 'Disparador', desc: 'El equipo llena el formulario' },
-    code:    { icon: '🧠', name: 'Código', desc: 'Se arma el prompt para la IA' },
+    code:    { icon: '🧠', name: 'Código', desc: 'Se procesan los datos recibidos' },
     save:    { icon: '💾', name: 'Guardar', desc: 'Se guarda el resultado en memoria' },
     show:    { icon: '🖥️', name: 'Mostrar', desc: 'Aparece en la pantalla principal' },
   };
@@ -161,7 +161,7 @@
       resultTitle.textContent = '¡Sistema reparado! ✅';
       resultText.textContent = 'Ese es el orden correcto.';
       document.getElementById('submitArea').style.display = 'block';
-      document.getElementById('identityLine').textContent = personName ? ('Conectado como: ' + personName) : 'Primero crea tu avatar en /avatar-form.html para poder enviar tu resultado.';
+      document.getElementById('identityLine').textContent = personName ? ('Conectado como: ' + personName) : 'Primero regístrate en /registro.html para poder enviar tu resultado.';
     } else {
       resultTitle.textContent = 'Todavía no 🔧';
       resultText.textContent = 'El orden no es el correcto. Piensa: ¿qué tiene que pasar primero para que exista algo que mostrar al final?';
@@ -171,7 +171,7 @@
 
   document.getElementById('submitBtn').addEventListener('click', async () => {
     const msg = document.getElementById('submitMsg');
-    if (!personName){ msg.textContent = 'Primero crea tu avatar en /avatar-form.html'; return; }
+    if (!personName){ msg.textContent = 'Primero regístrate en /registro.html'; return; }
     msg.textContent = 'Enviando...';
     try{
       const res = await fetch('/api/round', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: personName, round:'pipeline', answer: SUCCESS_CODE, salon: currentSalon }) });

@@ -96,8 +96,8 @@
     <h1>7 días para salvar el tráfico de la ciudad</h1>
     <p>Tu equipo fue contratado para construir EcoRuta: una app que va a ayudar a reducir el caos de tráfico en la ciudad. No necesitas saber programar — vas a tomar las decisiones que toma un ingeniero de sistemas de verdad, día tras día. Cada elección tiene una consecuencia real. Son 15 decisiones en total.</p>
     <div id="needAvatarEco" style="display:none; text-align:center; padding:22px 20px; background:var(--card); border:1px solid var(--card-border); border-radius:14px; margin-top:10px;">
-      <p style="color:var(--muted); font-size:.88rem; line-height:1.5; margin:0;">Primero necesitas crear tu avatar para que el sistema te reconozca y guarde tus puntos.</p>
-      <a href="/avatar-form.html" style="display:inline-block; margin-top:14px; padding:12px 22px; background:var(--teal); color:#062019; border-radius:10px; text-decoration:none; font-weight:700; font-size:.9rem;">Crear mi avatar</a>
+      <p style="color:var(--muted); font-size:.88rem; line-height:1.5; margin:0;">Primero necesitas registrarte con tu nombre para que el sistema te reconozca y guarde tus puntos.</p>
+      <a href="/registro.html" style="display:inline-block; margin-top:14px; padding:12px 22px; background:var(--teal); color:#062019; border-radius:10px; text-decoration:none; font-weight:700; font-size:.9rem;">Registrarme</a>
     </div>
     <button class="start-btn" id="startBtn">Empezar la misión</button>
   </div>
@@ -439,7 +439,7 @@
     document.getElementById('profileName').textContent = profile.name;
     document.getElementById('profileDesc').textContent = profile.desc;
     document.getElementById('finalScore').textContent = score;
-    document.getElementById('identityLine').textContent = personName ? ('Conectado como: ' + personName + ' — tus puntos ya quedaron registrados en el marcador.') : 'No se guardó tu puntaje porque no tenías un avatar creado. Crea uno en /avatar-form.html la próxima vez.';
+    document.getElementById('identityLine').textContent = personName ? ('Conectado como: ' + personName + ' — tus puntos ya quedaron registrados en el marcador.') : 'No se guardó tu puntaje porque no estabas registrado. Regístrate en /registro.html la próxima vez.';
   }
 
   document.getElementById('startBtn').addEventListener('click', () => {
